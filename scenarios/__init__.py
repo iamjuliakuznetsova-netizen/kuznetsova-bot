@@ -1,4 +1,4 @@
-from . import domen, gptwork, insta_uroki, kollazh, mishka, pereezd, shrifty, tekst, tg_uroki, upakovka
+from . import domen, gptwork, insta_uroki, kollazh, mishka, pereezd, shrifty, tekst, tg_uroki, tsvet, upakovka
 
 REGISTRY = {
     upakovka.SCENARIO["key"]: upakovka.SCENARIO,
@@ -11,4 +11,5 @@ REGISTRY = {
     tekst.SCENARIO["key"]: tekst.SCENARIO,
     pereezd.SCENARIO["key"]: pereezd.SCENARIO,
     mishka.SCENARIO["key"]: mishka.SCENARIO,
+    tsvet.SCENARIO["key"]: tsvet.SCENARIO,
 }
