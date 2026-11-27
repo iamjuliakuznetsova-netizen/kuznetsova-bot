@@ -188,7 +188,9 @@ def _delivery_file_path(scenario: dict) -> str | None:
     return path if path and os.path.isfile(path) else None
 
 
-async def _send_document(bot: Bot, chat_id: int, path: str, filename: str | None = None) -> None:
+async def _send_document(
+    bot: Bot, chat_id: int, path: str, filename: str | None = None, caption: str | None = None, reply_markup=None
+) -> None:
     """Отправить файл. Первый раз - загрузкой, дальше по file_id из базы:
     это мгновенно и не зависит от нестабильной сети при загрузке. Ключ кэша
     включает размер и время изменения - заменили файл, загрузится заново."""
@@ -198,12 +200,14 @@ async def _send_document(bot: Bot, chat_id: int, path: str, filename: str | None
     file_id = await db.get_file_id(cache_key)
     if file_id:
         try:
-            await bot.send_document(chat_id, file_id)
+            await bot.send_document(chat_id, file_id, caption=caption, reply_markup=reply_markup)
             return
         except TelegramBadRequest:
             logger.warning("Сохранённый file_id для %s не подошёл - загружаю файл заново", path)
 
-    message = await bot.send_document(chat_id, FSInputFile(path, filename=filename), request_timeout=120)
+    message = await bot.send_document(
+        chat_id, FSInputFile(path, filename=filename), caption=caption, reply_markup=reply_markup, request_timeout=120
+    )
     if message is not None and getattr(message, "document", None):
         await db.save_file_id(cache_key, message.document.file_id)
 
@@ -223,15 +227,30 @@ async def _deliver(bot: Bot, chat_id: int, user_id: int, scenario: dict) -> None
             await bot.send_message(chat_id, FILE_UNAVAILABLE_TEXT)
             return
 
-        await _send_message(
-            bot,
-            chat_id,
-            scenario["delivery_text"],
-            image=scenario.get("delivery_image"),
-            reply_markup=_delivery_keyboard(scenario),
-        )
-        if file_path is not None:
-            await _send_document(bot, chat_id, file_path, scenario.get("delivery_file_name"))
+        if file_path is not None and scenario.get("delivery_text_as_file_caption"):
+            # Текст выдачи - подписью к самому файлу; картинка (если есть)
+            # идёт перед ним без подписи.
+            image = scenario.get("delivery_image")
+            if image and os.path.exists(image):
+                await bot.send_photo(chat_id, FSInputFile(image))
+            await _send_document(
+                bot,
+                chat_id,
+                file_path,
+                scenario.get("delivery_file_name"),
+                caption=scenario["delivery_text"],
+                reply_markup=_delivery_keyboard(scenario),
+            )
+        else:
+            await _send_message(
+                bot,
+                chat_id,
+                scenario["delivery_text"],
+                image=scenario.get("delivery_image"),
+                reply_markup=_delivery_keyboard(scenario),
+            )
+            if file_path is not None:
+                await _send_document(bot, chat_id, file_path, scenario.get("delivery_file_name"))
         await db.mark_guide_sent(user_id, scenario_key)
 
     # Обычным пользователям приглашение в Клод-клуб шлёт фоновая рассылка
