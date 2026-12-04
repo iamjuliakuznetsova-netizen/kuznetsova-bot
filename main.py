@@ -8,7 +8,7 @@ from aiogram import Bot, Dispatcher
 import db
 from config import BOT_TOKEN
 from engine import club_invite_scheduler
-from handlers import admin, start, subscription
+from handlers import admin, fallback, start, subscription
 from http_session import ResilientAiohttpSession
 from rich_text import rich_message_to_text
 
@@ -56,6 +56,7 @@ async def main() -> None:
     dp.include_router(admin.router)
     dp.include_router(start.router)
     dp.include_router(subscription.router)
+    dp.include_router(fallback.router)  # последним: ловит всё остальное
 
     await bot.delete_webhook(drop_pending_updates=True)
     logging.info("Бот запущен, ждём сообщения...")

@@ -101,6 +101,18 @@ async def get_scenario_progress(telegram_id: int, scenario: str) -> dict | None:
     return dict(row) if row else None
 
 
+async def user_progress(telegram_id: int) -> list[dict]:
+    """Все сценарии, в которые человек заходил, от старых к новым."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT scenario, guide_sent_at FROM scenario_progress WHERE telegram_id = ? ORDER BY started_at",
+            (telegram_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+    return [dict(row) for row in rows]
+
+
 async def mark_guide_sent(telegram_id: int, scenario: str) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
